@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mercato Nova - Encheres</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="../js/api.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+function EnchereCard({ e }) {
+  const [timer, setTimer] = useState(formatTimer(e.date_fin));
+  useEffect(function() {
+    var iv = setInterval(function() { setTimer(formatTimer(e.date_fin)); }, 1000);
+    return function() { clearInterval(iv); };
+  }, [e.date_fin]);
+  var prix = e.meilleure_offre || e.prix_depart;
+  return (
+    <a href={'enchere.html?id=' + e.id} className="produit-card">
+      <div className="produit-card-img">👟</div>
+      <div className="produit-card-body">
+        <p className="produit-card-name">{e.titre}</p>
+        <p className="produit-card-sub">{e.marque} · T.{e.taille}</p>
+        <p className="produit-card-price">{prix} €</p>
+        <p style={{fontSize:'12px',color:'#92400E',marginBottom:'4px'}}>Fin dans : {timer}</p>
+        <span className="badge badge-enchere">Enchere</span>
+      </div>
+    </a>
+  );
+}
+
+function App() {
+  const [user]                  = useState(getUser());
+  const [encheres, setEncheres] = useState([]);
+  const [loading,  setLoading]  = useState(true);
+
+  useEffect(function() {
+    encheresAPI.list()
+      .then(function(d) { setEncheres(d.encheres); })
+      .catch(function(e) { console.error(e); })
+      .finally(function() { setLoading(false); });
+  }, []);
+
+  return (
+    <div>
+      <nav className="navbar">
+        <a href="../index.html" className="navbar-brand">MERCATO NOVA</a>
+        <div className="navbar-icons">
+          {user
+            ? <a href="profil.html" className="nav-avatar">{user.pseudo[0].toUpperCase()}</a>
+            : <a href="login.html" className="btn btn-sm btn-outline-white">Connexion</a>}
+        </div>
+      </nav>
+      <div className="main">
+        <div className="page">
+          <div className="section-header" style={{marginBottom:'16px'}}>
+            <h1 className="section-title">ENCHERES EN COURS</h1>
+          </div>
+
+          {loading && <div className="loading">Chargement...</div>}
+
+          {!loading && encheres.length === 0 && (
+            <div className="empty-state"><h3>Aucune enchere en cours</h3></div>
+          )}
+
+          <div className="product-grid">
+            {encheres.map(function(e) { return <EnchereCard key={e.id} e={e} />; })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

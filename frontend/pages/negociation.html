@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mercato Nova - Negociation</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="../js/api.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+function App() {
+  const { id }                  = getParams();
+  const [user]                  = useState(getUser());
+  const [nego,    setNego]      = useState(null);
+  const [loading, setLoading]   = useState(true);
+  const [montant, setMontant]   = useState('');
+  const [msg,     setMsg]       = useState('');
+  const [error,   setError]     = useState('');
+
+  useEffect(function() {
+    if (!user) { redirect('login.html'); return; }
+    if (!id)   { setError('Negociation introuvable'); setLoading(false); return; }
+    charger();
+  }, []);
+
+  function charger() {
+    negociationsAPI.get(id)
+      .then(function(d) { setNego(d.negociation); })
+      .catch(function() { setError('Negociation introuvable'); })
+      .finally(function() { setLoading(false); });
+  }
+
+  function repondre(action) {
+    var body = { action: action };
+    if (action === 'contreoffre') {
+      if (!montant) { setError('Entrez un montant'); return; }
+      body.montant = parseFloat(montant);
+    }
+    negociationsAPI.repondre(id, body)
+      .then(function(d) { setMsg(d.message); charger(); setMontant(''); })
+      .catch(function(e) { setError(e.message); });
+  }
+
+  if (loading) return <div className="loading">Chargement...</div>;
+  if (error && !nego) return (
+    <div>
+      <nav className="navbar"><a href="../index.html" className="navbar-brand">MERCATO NOVA</a></nav>
+      <div className="main"><div className="page"><p className="error-msg">{error}</p></div></div>
+    </div>
+  );
+  if (!nego) return null;
+
+  var isVendeur = user && nego.vendeur_id === user.id;
+  var isAcheteur = user && nego.acheteur_id === user.id;
+
+  return (
+    <div>
+      <nav className="navbar">
+        <a href="../index.html" className="navbar-brand">MERCATO NOVA</a>
+        <div className="navbar-icons">
+          {user && <a href="profil.html" className="nav-avatar">{user.pseudo[0].toUpperCase()}</a>}
+        </div>
+      </nav>
+      <div className="main">
+        <div className="produit-detail-header">
+          <a href={'annonce.html?id=' + nego.annonce_id}>Retour</a>
+          <span style={{color:'rgba(255,255,255,.7)',fontSize:'13px'}}>
+            {nego.statut === 'en_cours' ? 'En cours' : nego.statut}
+          </span>
+        </div>
+
+        <div className="produit-detail-body">
+          <h1 className="produit-detail-title">{nego.titre}</h1>
+          <p className="produit-detail-sub">Prix original : {nego.prix_original} €</p>
+
+          <div className="nego-thread">
+            {nego.messages && nego.messages.map(function(m, i) {
+              var mine = user && m.auteur_id === user.id;
+              var init = (m.pseudo || '?').substring(0,2).toUpperCase();
+              return (
+                <div key={i} className={'msg-row' + (mine ? ' mine' : '')}>
+                  <div className="msg-avatar">{init}</div>
+                  <div className="msg-bubble">
+                    <p className="msg-amount">{m.montant} €</p>
+                    <p className="msg-label">{mine ? 'Votre offre' : 'Contre-offre'}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {error && <p className="error-msg">{error}</p>}
+          {msg   && <p className="success-msg">{msg}</p>}
+
+          {nego.statut === 'en_cours' && (
+            <div style={{marginTop:'16px'}}>
+              <div style={{display:'flex',gap:'8px',marginBottom:'10px'}}>
+                <input className="input" type="number" placeholder="Contre-offre (€)"
+                  value={montant} onChange={function(e) { setMontant(e.target.value); }}
+                  style={{flex:1}} min="1" step="1"/>
+                <button className="btn btn-primary" onClick={function() { repondre('contreoffre'); }}>
+                  Envoyer
+                </button>
+              </div>
+              {isVendeur && (
+                <div style={{display:'flex',gap:'8px'}}>
+                  <button className="btn btn-success btn-full" onClick={function() { repondre('accepter'); }}>
+                    Accepter
+                  </button>
+                  <button className="btn btn-danger btn-full" onClick={function() { repondre('refuser'); }}>
+                    Refuser
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {nego.statut !== 'en_cours' && (
+            <div style={{textAlign:'center',padding:'20px 0'}}>
+              <span className="badge badge-vendu" style={{fontSize:'14px',padding:'10px 20px'}}>
+                {nego.statut === 'acceptee' ? 'Negociation acceptee' : 'Negociation terminee'}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

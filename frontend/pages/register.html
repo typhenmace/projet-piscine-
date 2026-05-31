@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mercato Nova - Inscription</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="../js/api.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+
+function App() {
+  const [pseudo,  setPseudo]  = useState('');
+  const [email,   setEmail]   = useState('');
+  const [mdp,     setMdp]     = useState('');
+  const [mdp2,    setMdp2]    = useState('');
+  const [error,   setError]   = useState('');
+  const [loading, setLoading] = useState(false);
+
+  function submit(e) {
+    e.preventDefault();
+    if (mdp !== mdp2) { setError('Les mots de passe ne correspondent pas'); return; }
+    setLoading(true);
+    setError('');
+    authAPI.register({ pseudo: pseudo, email: email, mot_de_passe: mdp })
+      .then(function(d) {
+        setUser(d.user);
+        redirect('../index.html');
+      })
+      .catch(function(e) { setError(e.message); })
+      .finally(function() { setLoading(false); });
+  }
+
+  return (
+    <div>
+      <nav className="navbar">
+        <a href="../index.html" className="navbar-brand">MERCATO NOVA</a>
+        <div className="navbar-icons">
+          <a href="login.html" className="btn btn-sm btn-outline-white">Connexion</a>
+        </div>
+      </nav>
+      <div className="main auth-page">
+        <div className="auth-card card">
+          <h1>Creer un compte</h1>
+          <p className="sub">Rejoignez la communaute Mercato Nova</p>
+          <form onSubmit={submit}>
+            <div className="form-group">
+              <label>Pseudo</label>
+              <input className="input" type="text" value={pseudo}
+                onChange={function(e) { setPseudo(e.target.value); }} required/>
+            </div>
+            <div className="form-group">
+              <label>Email</label>
+              <input className="input" type="email" value={email}
+                onChange={function(e) { setEmail(e.target.value); }} required/>
+            </div>
+            <div className="form-group">
+              <label>Mot de passe</label>
+              <input className="input" type="password" value={mdp}
+                onChange={function(e) { setMdp(e.target.value); }} required/>
+            </div>
+            <div className="form-group">
+              <label>Confirmer le mot de passe</label>
+              <input className="input" type="password" value={mdp2}
+                onChange={function(e) { setMdp2(e.target.value); }} required/>
+            </div>
+            {error && <p className="error-msg">{error}</p>}
+            <button className="btn btn-primary btn-full" type="submit" disabled={loading}>
+              {loading ? 'Inscription...' : 'Creer mon compte'}
+            </button>
+          </form>
+          <div className="auth-footer">
+            Deja un compte ? <a href="login.html">Se connecter</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

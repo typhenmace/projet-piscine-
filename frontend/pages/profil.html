@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mercato Nova - Profil</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="../js/api.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+function App() {
+  const [user]                  = useState(getUser());
+  const [annonces, setAnnonces] = useState([]);
+  const [loading,  setLoading]  = useState(true);
+
+  useEffect(function() {
+    if (!user) { redirect('login.html'); return; }
+    annoncesAPI.list()
+      .then(function(d) {
+        setAnnonces(d.annonces.filter(function(a) { return a.vendeur_id === user.id; }));
+      })
+      .catch(function(e) { console.error(e); })
+      .finally(function() { setLoading(false); });
+  }, []);
+
+  function deconnecter() {
+    authAPI.logout()
+      .then(function() { setUser(null); redirect('../index.html'); })
+      .catch(function() { setUser(null); redirect('../index.html'); });
+  }
+
+  if (!user) return null;
+
+  return (
+    <div>
+      <nav className="navbar">
+        <a href="../index.html" className="navbar-brand">MERCATO NOVA</a>
+        <div className="navbar-icons">
+          <a href="panier.html" className="nav-icon-btn">🛒</a>
+          <a href="profil.html" className="nav-avatar">{user.pseudo[0].toUpperCase()}</a>
+        </div>
+      </nav>
+      <div className="main">
+        <div className="profil-header">
+          <div className="profil-avatar">{user.pseudo[0].toUpperCase()}</div>
+          <div>
+            <p className="profil-name">{user.pseudo}</p>
+            <p className="profil-meta">{user.email}</p>
+          </div>
+        </div>
+
+        <div style={{padding:'16px'}}>
+          <div style={{display:'flex',gap:'10px',marginBottom:'24px'}}>
+            <a href="publier.html" className="btn btn-primary">Publier une annonce</a>
+            <button className="btn btn-ghost" onClick={deconnecter}>Deconnexion</button>
+          </div>
+
+          <h2 className="section-title" style={{marginBottom:'12px'}}>MES ANNONCES</h2>
+
+          {loading && <div className="loading">Chargement...</div>}
+
+          {!loading && annonces.length === 0 && (
+            <div className="empty-state">
+              <h3>Aucune annonce</h3>
+              <a href="publier.html" className="btn btn-primary" style={{marginTop:'12px'}}>
+                Publier mon premier article
+              </a>
+            </div>
+          )}
+
+          <div className="product-grid">
+            {annonces.map(function(a) {
+              var emoji = a.categorie === 'vetements' ? '👕' : a.categorie === 'accessoires' ? '🧢' : '👟';
+              return (
+                <a key={a.id} href={'annonce.html?id=' + a.id} className="produit-card">
+                  <div className="produit-card-img">{emoji}</div>
+                  <div className="produit-card-body">
+                    <p className="produit-card-name">{a.titre}</p>
+                    <p className="produit-card-sub">{a.marque} · T.{a.taille}</p>
+                    <p className="produit-card-price">{a.prix} €</p>
+                    <span className={'badge ' + (a.statut === 'disponible' ? 'badge-immediat' : 'badge-vendu')}>
+                      {a.statut}
+                    </span>
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

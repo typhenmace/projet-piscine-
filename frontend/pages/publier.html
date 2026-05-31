@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mercato Nova - Publier</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="../js/api.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+
+function App() {
+  const [user]                    = useState(getUser());
+  const [titre,       setTitre]   = useState('');
+  const [description, setDesc]    = useState('');
+  const [prix,        setPrix]    = useState('');
+  const [marque,      setMarque]  = useState('');
+  const [taille,      setTaille]  = useState('');
+  const [etat,        setEtat]    = useState('neuf');
+  const [categorie,   setCat]     = useState('sneakers');
+  const [modes,       setModes]   = useState(['immediat']);
+  const [error,       setError]   = useState('');
+  const [loading,     setLoading] = useState(false);
+
+  if (!user) { redirect('login.html'); return null; }
+
+  function toggleMode(mode) {
+    if (modes.includes(mode)) {
+      setModes(modes.filter(function(m) { return m !== mode; }));
+    } else {
+      setModes(modes.concat([mode]));
+    }
+  }
+
+  function submit(e) {
+    e.preventDefault();
+    if (modes.length === 0) { setError('Choisissez au moins un mode de vente'); return; }
+    setLoading(true); setError('');
+    annoncesAPI.store({
+      titre: titre, description: description, prix: parseFloat(prix),
+      marque: marque, taille: taille, etat: etat,
+      categorie: categorie, modes_vente: modes
+    })
+      .then(function(d) { redirect('annonce.html?id=' + d.id); })
+      .catch(function(e) { setError(e.message); })
+      .finally(function() { setLoading(false); });
+  }
+
+  return (
+    <div>
+      <nav className="navbar">
+        <a href="../index.html" className="navbar-brand">MERCATO NOVA</a>
+        <div className="navbar-icons">
+          <a href="profil.html" className="nav-avatar">{user.pseudo[0].toUpperCase()}</a>
+        </div>
+      </nav>
+      <div className="main">
+        <div className="page">
+          <h1 style={{fontSize:'20px',fontWeight:'700',marginBottom:'20px'}}>Publier une annonce</h1>
+          <form onSubmit={submit}>
+            <div className="form-group">
+              <label>Titre</label>
+              <input className="input" type="text" value={titre}
+                onChange={function(e) { setTitre(e.target.value); }} required/>
+            </div>
+            <div className="form-group">
+              <label>Description</label>
+              <textarea className="input" rows="3" value={description}
+                onChange={function(e) { setDesc(e.target.value); }} required
+                style={{resize:'vertical'}}/>
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'12px'}}>
+              <div className="form-group">
+                <label>Prix (€)</label>
+                <input className="input" type="number" value={prix}
+                  onChange={function(e) { setPrix(e.target.value); }} required min="1"/>
+              </div>
+              <div className="form-group">
+                <label>Marque</label>
+                <input className="input" type="text" value={marque}
+                  onChange={function(e) { setMarque(e.target.value); }} required/>
+              </div>
+              <div className="form-group">
+                <label>Taille</label>
+                <input className="input" type="text" value={taille}
+                  onChange={function(e) { setTaille(e.target.value); }} required/>
+              </div>
+              <div className="form-group">
+                <label>Etat</label>
+                <select className="input" value={etat} onChange={function(e) { setEtat(e.target.value); }}>
+                  <option value="neuf">Neuf</option>
+                  <option value="tres_bon">Tres bon etat</option>
+                  <option value="bon">Bon etat</option>
+                  <option value="acceptable">Acceptable</option>
+                </select>
+              </div>
+            </div>
+            <div className="form-group">
+              <label>Categorie</label>
+              <select className="input" value={categorie} onChange={function(e) { setCat(e.target.value); }}>
+                <option value="sneakers">Sneakers</option>
+                <option value="vetements">Vetements</option>
+                <option value="accessoires">Accessoires</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Modes de vente</label>
+              <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
+                {[['immediat','Achat immediat'],['negociation','Negociation'],['enchere','Enchere']].map(function(item) {
+                  return (
+                    <button key={item[0]} type="button"
+                      className={'btn btn-sm' + (modes.includes(item[0]) ? ' btn-primary' : ' btn-ghost')}
+                      onClick={function() { toggleMode(item[0]); }}>
+                      {item[1]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {error && <p className="error-msg">{error}</p>}
+            <button className="btn btn-primary btn-full" type="submit" disabled={loading}>
+              {loading ? 'Publication...' : 'Publier'}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

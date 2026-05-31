@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mercato Nova - Article</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="../js/api.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+function App() {
+  const { id }                    = getParams();
+  const [user]                    = useState(getUser());
+  const [annonce, setAnnonce]     = useState(null);
+  const [loading, setLoading]     = useState(true);
+  const [error,   setError]       = useState('');
+  const [msg,     setMsg]         = useState('');
+  const [offre,   setOffre]       = useState('');
+  const [showNego, setShowNego]   = useState(false);
+
+  useEffect(function() {
+    if (!id) { setError('Annonce introuvable'); setLoading(false); return; }
+    annoncesAPI.get(id)
+      .then(function(d) { setAnnonce(d.annonce); })
+      .catch(function() { setError('Annonce introuvable'); })
+      .finally(function() { setLoading(false); });
+  }, []);
+
+  function acheter() {
+    if (!user) { redirect('login.html'); return; }
+    panierAPI.add({ annonce_id: annonce.id })
+      .then(function() { redirect('panier.html'); })
+      .catch(function(e) { setError(e.message); });
+  }
+
+  function ajouterPanier() {
+    if (!user) { redirect('login.html'); return; }
+    panierAPI.add({ annonce_id: annonce.id })
+      .then(function() { setMsg('Article ajoute au panier !'); })
+      .catch(function(e) { setError(e.message); });
+  }
+
+  function soumettre(e) {
+    e.preventDefault();
+    if (!user) { redirect('login.html'); return; }
+    negociationsAPI.create({ annonce_id: annonce.id, montant_propose: parseFloat(offre) })
+      .then(function(d) { redirect('negociation.html?id=' + d.id); })
+      .catch(function(e) { setError(e.message); });
+  }
+
+  if (loading) return <div className="loading">Chargement...</div>;
+  if (error && !annonce) return (
+    <div>
+      <nav className="navbar"><a href="../index.html" className="navbar-brand">MERCATO NOVA</a></nav>
+      <div className="main"><div className="page"><p className="error-msg">{error}</p></div></div>
+    </div>
+  );
+  if (!annonce) return null;
+
+  var modes = parseModes(annonce.modes_vente);
+  var emoji = annonce.categorie === 'vetements' ? '👕' : annonce.categorie === 'accessoires' ? '🧢' : '👟';
+  var initiales = (annonce.vendeur_pseudo || '?').substring(0,2).toUpperCase();
+
+  return (
+    <div>
+      <nav className="navbar">
+        <a href="../index.html" className="navbar-brand">MERCATO NOVA</a>
+        <div className="navbar-icons">
+          {user ? (
+  <>
+    <a href="panier.html" className="nav-icon-btn">🛒</a>
+    <a href="profil.html" className="nav-avatar">{user.pseudo[0].toUpperCase()}</a>
+  </>
+) : (
+  <a href="login.html" className="btn btn-sm btn-outline-white">Connexion</a>
+)}
+ </div>
+      </nav>
+      <div className="main">
+        <div className="produit-detail-header">
+          <a href="catalogue.html">Retour</a>
+          <div className="produit-detail-header-icons">
+            <button className="nav-icon-btn">♡</button>
+          </div>
+        </div>
+
+        <div className="produit-detail-img">{emoji}</div>
+
+        <div className="produit-detail-body">
+          <h1 className="produit-detail-title">{annonce.titre}</h1>
+          <p className="produit-detail-sub">{annonce.marque} · T.{annonce.taille} · {annonce.etat}</p>
+          <p className="produit-detail-price">{annonce.prix} €</p>
+
+          <div style={{display:'flex',gap:'6px',flexWrap:'wrap',marginBottom:'16px'}}>
+            {modes.includes('immediat')    && <span className="badge badge-immediat">Achat immediat</span>}
+            {modes.includes('negociation') && <span className="badge badge-nego">Negociation possible</span>}
+            {modes.includes('enchere')     && <span className="badge badge-enchere">Enchere</span>}
+          </div>
+
+          <p className="produit-detail-desc">{annonce.description}</p>
+
+          <div className="vendeur-row">
+            <div className="vendeur-info">
+              <div className="vendeur-avatar">{initiales}</div>
+              <div>
+                <p className="vendeur-name">{annonce.vendeur_pseudo}</p>
+                <p className="vendeur-meta">Note : {annonce.vendeur_note || 'Nouveau'}</p>
+              </div>
+            </div>
+          </div>
+
+          {error && <p className="error-msg">{error}</p>}
+          {msg   && <p className="success-msg">{msg}</p>}
+
+          {annonce.statut === 'disponible' && user && (
+            <div className="actions-stack">
+              {modes.includes('immediat') && (
+                <button className="btn btn-primary btn-full" onClick={acheter}>
+                  Acheter maintenant — {annonce.prix} €
+                </button>
+              )}
+              {modes.includes('negociation') && (
+                <button className="btn btn-nego btn-full" onClick={function() { setShowNego(!showNego); }}>
+                  Faire une offre
+                </button>
+              )}
+              {modes.includes('immediat') && (
+                <button className="btn btn-ghost btn-full" onClick={ajouterPanier}>
+                  Ajouter au panier
+                </button>
+              )}
+            </div>
+          )}
+
+          {showNego && (
+            <form onSubmit={soumettre} style={{display:'flex',gap:'8px',marginTop:'12px'}}>
+              <input className="input" type="number" placeholder={'Votre offre (prix : ' + annonce.prix + ' euros)'}
+                value={offre} onChange={function(e) { setOffre(e.target.value); }}
+                style={{flex:1}} step="1" min="1"/>
+              <button className="btn btn-primary" type="submit">Envoyer</button>
+            </form>
+          )}
+
+          {!user && (
+            <p style={{textAlign:'center',color:'var(--muted)',fontSize:'13px',marginTop:'16px'}}>
+              <a href="login.html" style={{color:'var(--primary)',fontWeight:600}}>Connectez-vous</a> pour acheter.
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mercato Nova - Connexion</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="../js/api.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+
+function App() {
+  const [email,   setEmail]   = useState('');
+  const [mdp,     setMdp]     = useState('');
+  const [error,   setError]   = useState('');
+  const [loading, setLoading] = useState(false);
+
+  function submit(e) {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    authAPI.login({ email: email, mot_de_passe: mdp })
+      .then(function(d) {
+        setUser(d.user);
+        redirect('../index.html');
+      })
+      .catch(function(e) { setError(e.message); })
+      .finally(function() { setLoading(false); });
+  }
+
+  return (
+    <div>
+      <nav className="navbar">
+        <a href="../index.html" className="navbar-brand">MERCATO NOVA</a>
+        <div className="navbar-icons">
+          <a href="register.html" className="btn btn-sm btn-accent">S'inscrire</a>
+        </div>
+      </nav>
+      <div className="main auth-page">
+        <div className="auth-card card">
+          <h1>Connexion</h1>
+          <p className="sub">Content de vous revoir</p>
+          <form onSubmit={submit}>
+            <div className="form-group">
+              <label>Email</label>
+              <input className="input" type="email" value={email}
+                onChange={function(e) { setEmail(e.target.value); }} required/>
+            </div>
+            <div className="form-group">
+              <label>Mot de passe</label>
+              <input className="input" type="password" value={mdp}
+                onChange={function(e) { setMdp(e.target.value); }} required/>
+            </div>
+            {error && <p className="error-msg">{error}</p>}
+            <button className="btn btn-primary btn-full" type="submit" disabled={loading}>
+              {loading ? 'Connexion...' : 'Se connecter'}
+            </button>
+          </form>
+          <div className="auth-footer">
+            Pas de compte ? <a href="register.html">S'inscrire</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mercato Nova - Panier</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="../js/api.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+function App() {
+  const [user]                = useState(getUser());
+  const [items,    setItems]  = useState([]);
+  const [loading,  setLoad]   = useState(true);
+  const [error,    setError]  = useState('');
+  const [msg,      setMsg]    = useState('');
+  const [sending,  setSend]   = useState(false);
+
+  useEffect(function() {
+    if (!user) { redirect('login.html'); return; }
+    panierAPI.get()
+      .then(function(d) { setItems(d.panier); })
+      .catch(function() { setError('Impossible de charger le panier'); })
+      .finally(function() { setLoad(false); });
+  }, []);
+
+  function retirer(annonceId) {
+    panierAPI.remove(annonceId)
+      .then(function() { setItems(items.filter(function(i) { return i.annonce_id !== annonceId; })); })
+      .catch(function(e) { setError(e.message); });
+  }
+
+  function confirmer() {
+    setSend(true); setError(''); setMsg('');
+    panierAPI.valider()
+      .then(function() { setMsg('Commande confirmee ! Merci.'); setItems([]); })
+      .catch(function(e) { setError(e.message); })
+      .finally(function() { setSend(false); });
+  }
+
+  var total = items.reduce(function(s, i) { return s + parseFloat(i.prix); }, 0);
+  function emoji(cat) { return cat === 'vetements' ? '👕' : cat === 'accessoires' ? '🧢' : '👟'; }
+
+  return (
+    <div>
+      <nav className="navbar">
+        <a href="../index.html" className="navbar-brand">MERCATO NOVA</a>
+        <div className="navbar-icons">
+          {user && <a href="profil.html" className="nav-avatar">{user.pseudo[0].toUpperCase()}</a>}
+        </div>
+      </nav>
+      <div className="main">
+        <div className="cart-header">
+          <div className="cart-header-title">
+            <a href="catalogue.html">←</a>
+            Mon panier
+          </div>
+          {items.length > 0 && (
+            <button className="cart-header-action" onClick={function() {
+              items.forEach(function(i) { panierAPI.remove(i.annonce_id).catch(function(){}); });
+              setItems([]);
+            }}>Vider</button>
+          )}
+        </div>
+
+        {loading && <div className="loading">Chargement...</div>}
+        {error   && <p className="error-msg" style={{padding:'12px 16px'}}>{error}</p>}
+        {msg     && <p className="success-msg" style={{padding:'12px 16px'}}>{msg}</p>}
+
+        {!loading && items.length === 0 && !msg && (
+          <div className="empty-state">
+            <h3>Votre panier est vide</h3>
+            <a href="catalogue.html" className="btn btn-primary" style={{marginTop:'16px'}}>Explorer le catalogue</a>
+          </div>
+        )}
+
+        {!loading && items.length > 0 && (
+          <div>
+            <div style={{background:'var(--surface)',borderBottom:'1px solid var(--border)',marginBottom:'12px'}}>
+              {items.map(function(item) {
+                return (
+                  <div key={item.id} className="cart-item">
+                    <div className="cart-item-img">{emoji(item.categorie)}</div>
+                    <div className="cart-item-info">
+                      <p className="cart-item-name">{item.titre}</p>
+                      <p className="cart-item-sub">T.{item.taille} · {item.etat} · {item.vendeur}</p>
+                    </div>
+                    <div className="cart-item-right">
+                      <p className="cart-item-price">{item.prix} €</p>
+                      <button className="cart-item-remove" onClick={function() { retirer(item.annonce_id); }}>Retirer</button>
+                    </div>
+                  </div>
+                );
+              })}
+              <div className="cart-total-row grand">
+                <span>Total</span>
+                <span>{total.toFixed(2)} €</span>
+              </div>
+            </div>
+
+            <div className="cart-section">
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                <div>
+                  <p className="cart-section-title">Adresse de livraison</p>
+                  <p className="cart-section-sub">12 rue de la Paix, 75001 Paris</p>
+                </div>
+                <span className="cart-section-action">Modifier</span>
+              </div>
+            </div>
+
+            <div className="cart-section">
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                <div>
+                  <p className="cart-section-title">Paiement simule</p>
+                  <p className="cart-section-sub">.... .... .... 4242</p>
+                </div>
+                <span className="cart-section-action">Modifier</span>
+              </div>
+            </div>
+
+            <div className="cart-summary">
+              <div className="cart-total-row" style={{padding:'4px 0'}}>
+                <span style={{color:'var(--muted)'}}>Sous-total</span>
+                <span>{total.toFixed(2)} €</span>
+              </div>
+              <div className="cart-total-row" style={{padding:'4px 0'}}>
+                <span style={{color:'var(--muted)'}}>Livraison</span>
+                <span style={{color:'var(--success)',fontWeight:600}}>Gratuite</span>
+              </div>
+            </div>
+
+            <div className="cart-confirm-btn">
+              <button className="btn btn-primary btn-full" onClick={confirmer} disabled={sending}
+                style={{padding:'14px',fontSize:'15px',borderRadius:'12px'}}>
+                {sending ? 'Confirmation...' : 'Confirmer la commande — ' + total.toFixed(2) + ' €'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mercato Nova</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="js/api.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+function Navbar({ user }) {
+  const [q, setQ] = useState('');
+  return (
+    <nav className="navbar">
+      <a href="index.html" className="navbar-brand">MERCATO NOVA</a>
+      <div className="navbar-search">
+        <input type="text" placeholder="Rechercher sneakers, marques..."
+          value={q} onChange={e => setQ(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && q.trim())
+              redirect('pages/catalogue.html?q=' + encodeURIComponent(q.trim()));
+          }}
+        />
+      </div>
+      <div className="navbar-icons">
+        <a href="pages/catalogue.html" className="nav-icon-btn">🛍</a>
+        {user ? (
+          <>
+            <a href="pages/panier.html" className="nav-icon-btn">🛒</a>
+            <a href="pages/profil.html" className="nav-avatar">{user.pseudo[0].toUpperCase()}</a>
+          </>
+        ) : (
+          <>
+            <a href="pages/login.html" className="btn btn-sm btn-outline-white">Connexion</a>
+            <a href="pages/register.html" className="btn btn-sm btn-accent">S'inscrire</a>
+          </>
+        )}
+      </div>
+    </nav>
+  );
+}
+
+function ProduitCard({ a }) {
+  const modes = parseModes(a.modes_vente);
+  const emoji = a.categorie === 'vetements' ? '👕' : a.categorie === 'accessoires' ? '🧢' : '👟';
+  return (
+    <a href={'pages/annonce.html?id=' + a.id} className="produit-card">
+      <div className="produit-card-img">{emoji}</div>
+      <div className="produit-card-body">
+        <p className="produit-card-name">{a.titre}</p>
+        <p className="produit-card-sub">{a.marque} · T.{a.taille}</p>
+        <p className="produit-card-price">{a.prix} €</p>
+        <div className="produit-card-badges">
+          {modes.includes('immediat')    && <span className="badge badge-immediat">Achat immediat</span>}
+          {modes.includes('enchere')     && <span className="badge badge-enchere">Enchere</span>}
+          {modes.includes('negociation') && <span className="badge badge-nego">Negociation</span>}
+        </div>
+      </div>
+    </a>
+  );
+}
+
+function EnchereCard({ e }) {
+  const [timer, setTimer] = useState(formatTimer(e.date_fin));
+  useEffect(() => {
+    const iv = setInterval(() => setTimer(formatTimer(e.date_fin)), 1000);
+    return () => clearInterval(iv);
+  }, [e.date_fin]);
+  const prix = e.meilleure_offre || e.prix_depart;
+  return (
+    <a href={'pages/enchere.html?id=' + e.id} className="produit-card">
+      <div className="produit-card-img">👟</div>
+      <div className="produit-card-body">
+        <p className="produit-card-name">{e.titre}</p>
+        <p className="produit-card-sub">{e.marque} · T.{e.taille}</p>
+        <p className="produit-card-price">{prix} €</p>
+        <p style={{fontSize:'12px',color:'#92400E',marginBottom:'4px'}}>Fin dans : {timer}</p>
+        <span className="badge badge-enchere">Enchere</span>
+      </div>
+    </a>
+  );
+}
+
+function App() {
+  const [user,     setUser2]  = useState(getUser());
+  const [encheres, setEnch]   = useState([]);
+  const [articles, setArt]    = useState([]);
+  const [loading,  setLoad]   = useState(true);
+  const [cat,      setCat]    = useState('');
+
+  useEffect(() => {
+    Promise.all([encheresAPI.list(), annoncesAPI.list()])
+      .then(function(res) {
+        setEnch(res[0].encheres.slice(0, 3));
+        setArt(res[1].annonces);
+      })
+      .catch(function(e) { console.error(e); })
+      .finally(function() { setLoad(false); });
+  }, []);
+
+  const filtered = cat ? articles.filter(function(a) { return a.categorie === cat; }) : articles;
+
+  return (
+    <div>
+      <Navbar user={user} />
+      <div className="main">
+        <section className="hero container">
+          <h1>Achetez. Vendez. Negociez.</h1>
+          <p>La marketplace dediee aux sneakers et streetwear</p>
+          <div className="hero-cta">
+            <a href="pages/catalogue.html" className="btn btn-primary">Explorer le catalogue</a>
+            <a href="pages/publier.html" className="btn btn-ghost">Vendre un article</a>
+          </div>
+        </section>
+
+        <div className="container">
+          <div className="cat-pills">
+            {[['','Tout'],['sneakers','Sneakers'],['vetements','Vetements'],['accessoires','Accessoires']].map(function(item) {
+              return (
+                <span key={item[0]} className={'cat-pill' + (cat===item[0]?' active':'')}
+                  onClick={function() { setCat(item[0]); }}>
+                  {item[1]}
+                </span>
+              );
+            })}
+            <a href="pages/encheres.html" className="cat-pill">Encheres</a>
+          </div>
+
+          {loading && <div className="loading">Chargement...</div>}
+
+          {!loading && encheres.length > 0 && (
+            <div className="section">
+              <div className="section-header">
+                <h2 className="section-title">ENCHERES EN COURS</h2>
+                <a href="pages/encheres.html" className="section-link">Voir toutes</a>
+              </div>
+              <div className="product-grid">
+                {encheres.map(function(e) { return <EnchereCard key={e.id} e={e} />; })}
+              </div>
+            </div>
+          )}
+
+          {!loading && filtered.length > 0 && (
+            <div className="section">
+              <div className="section-header">
+                <h2 className="section-title">NOUVEAUTES</h2>
+                <a href="pages/catalogue.html" className="section-link">Voir tout</a>
+              </div>
+              <div className="product-grid">
+                {filtered.slice(0,6).map(function(a) { return <ProduitCard key={a.id} a={a} />; })}
+              </div>
+            </div>
+          )}
+
+          {!loading && filtered.length === 0 && (
+            <div className="empty-state"><h3>Aucun article</h3></div>
+          )}
+        </div>
+        <footer className="footer">Mercato Nova 2026</footer>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

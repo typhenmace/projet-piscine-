@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mercato Nova - Catalogue</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="../js/api.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+function App() {
+  const params = getParams();
+  const [user]                    = useState(getUser());
+  const [annonces,  setAnnonces]  = useState([]);
+  const [loading,   setLoading]   = useState(true);
+  const [cat, setCat] = useState(params.categorie || '');
+  const [etat,      setEtat]      = useState('');
+  const [taille,    setTaille]    = useState('');
+  const [sort,      setSort]      = useState('created_at');
+
+  useEffect(function() { charger(); }, [cat, etat, taille, sort]);
+
+  function charger() {
+    setLoading(true);
+    var f = { sort: sort, order: 'desc' };
+    if (cat) f.categorie = cat;
+else f.categorie = 'sneakers';
+    if (etat)   f.etat = etat;
+    if (taille) f.taille = taille;
+    if (params.q) f.q = params.q;
+    annoncesAPI.list(f)
+      .then(function(d) { setAnnonces(d.annonces); })
+      .catch(function(e) { console.error(e); })
+      .finally(function() { setLoading(false); });
+  }
+
+  function emoji(a) {
+    return a.categorie === 'vetements' ? '👕' : a.categorie === 'accessoires' ? '🧢' : '👟';
+  }
+
+  return (
+    <div>
+      <nav className="navbar">
+        <a href="../index.html" className="navbar-brand">MERCATO NOVA</a>
+        <div className="navbar-icons">
+  {user ? (
+    <>
+      <a href="panier.html" className="nav-icon-btn">🛒</a>
+      <a href="profil.html" className="nav-avatar">{user.pseudo[0].toUpperCase()}</a>
+    </>
+  ) : (
+    <a href="login.html" className="btn btn-sm btn-outline-white">Connexion</a>
+  )}
+</div>
+      </nav>
+      <div className="main">
+        <div className="page" style={{paddingTop:'16px'}}>
+
+          <div className="cat-pills">
+            {[['','Sneakers'],['vetements','Vetements'],['accessoires','Accessoires']].map(function(item) {
+              return (
+                <span key={item[0]} className={'cat-pill' + (cat===item[0]?' active':'')}
+                  onClick={function() { setCat(item[0]); }}>
+                  {item[1]}
+                </span>
+              );
+            })}
+          </div>
+
+          <div className="filters-bar">
+            <select className="filter-chip" value={etat} onChange={function(e) { setEtat(e.target.value); }}>
+              <option value="">Etat</option>
+              <option value="neuf">Neuf</option>
+              <option value="tres_bon">TBE</option>
+              <option value="bon">Bon</option>
+            </select>
+            <select className="filter-chip" value={taille} onChange={function(e) { setTaille(e.target.value); }}>
+              <option value="">Taille</option>
+              {['36','37','38','39','40','41','42','43','44','45','S','M','L','XL','TU'].map(function(t) {
+                return <option key={t} value={t}>{t}</option>;
+              })}
+            </select>
+            <select className="filter-chip" value={sort} onChange={function(e) { setSort(e.target.value); }}>
+              <option value="created_at">Plus recents</option>
+              <option value="prix">Prix</option>
+            </select>
+          </div>
+
+          <p className="results-count">
+            {loading ? 'Chargement...' : annonces.length + ' resultat(s)'}
+          </p>
+
+          {!loading && annonces.length === 0 && (
+            <div className="empty-state"><h3>Aucun article</h3></div>
+          )}
+
+          <div className="product-grid-2col">
+            {annonces.map(function(a) {
+              var modes = parseModes(a.modes_vente);
+              return (
+                <a key={a.id} href={'annonce.html?id=' + a.id} className="produit-card">
+                  <div className="produit-card-img">{emoji(a)}</div>
+                  <div className="produit-card-body">
+                    <p className="produit-card-name">{a.titre}</p>
+                    <p className="produit-card-sub">{a.marque} · T.{a.taille} · {a.etat}</p>
+                    <p className="produit-card-price">{a.prix} €</p>
+                    <div className="produit-card-badges">
+                      {modes.includes('immediat')    && <span className="badge badge-immediat">Achat immediat</span>}
+                      {modes.includes('enchere')     && <span className="badge badge-enchere">Enchere</span>}
+                      {modes.includes('negociation') && <span className="badge badge-nego">Nego</span>}
+                    </div>
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

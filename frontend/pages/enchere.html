@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mercato Nova - Enchere</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="../js/api.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+function App() {
+  const { id }                  = getParams();
+  const [user]                  = useState(getUser());
+  const [enchere, setEnchere]   = useState(null);
+  const [loading, setLoading]   = useState(true);
+  const [montant, setMontant]   = useState('');
+  const [msg,     setMsg]       = useState('');
+  const [error,   setError]     = useState('');
+  const [sending, setSending]   = useState(false);
+  const [timer,   setTimer]     = useState('');
+
+  useEffect(function() {
+    if (!id) { setError('Enchere introuvable'); setLoading(false); return; }
+    charger();
+  }, []);
+
+  function charger() {
+    encheresAPI.get(id)
+      .then(function(d) {
+        setEnchere(d.enchere);
+        setTimer(formatTimer(d.enchere.date_fin));
+      })
+      .catch(function() { setError('Enchere introuvable'); })
+      .finally(function() { setLoading(false); });
+  }
+
+  useEffect(function() {
+    if (!enchere) return;
+    var iv = setInterval(function() { setTimer(formatTimer(enchere.date_fin)); }, 1000);
+    return function() { clearInterval(iv); };
+  }, [enchere]);
+
+  function enchérir(e) {
+    e.preventDefault();
+    if (!user) { redirect('login.html'); return; }
+    setSending(true); setError(''); setMsg('');
+    encheresAPI.offrir(id, { montant: parseFloat(montant) })
+      .then(function() {
+        setMsg('Offre enregistree !');
+        setMontant('');
+        charger();
+      })
+      .catch(function(e) { setError(e.message); })
+      .finally(function() { setSending(false); });
+  }
+
+  if (loading) return <div className="loading">Chargement...</div>;
+  if (error && !enchere) return (
+    <div>
+      <nav className="navbar"><a href="../index.html" className="navbar-brand">MERCATO NOVA</a></nav>
+      <div className="main"><div className="page"><p className="error-msg">{error}</p></div></div>
+    </div>
+  );
+  if (!enchere) return null;
+
+  var meilleureOffre = parseFloat(enchere.offres && enchere.offres[0] ? enchere.offres[0].montant : enchere.prix_depart);
+  var miseMin = (meilleureOffre + parseFloat(enchere.mise_min || 1)).toFixed(0);
+
+  return (
+    <div>
+      <nav className="navbar">
+        <a href="../index.html" className="navbar-brand">MERCATO NOVA</a>
+        <div className="navbar-icons">
+          {user
+            ? <a href="profil.html" className="nav-avatar">{user.pseudo[0].toUpperCase()}</a>
+            : <a href="login.html" className="btn btn-sm btn-outline-white">Connexion</a>}
+        </div>
+      </nav>
+      <div className="main">
+        <div className="produit-detail-header">
+          <a href="catalogue.html">Retour</a>
+          <button className="nav-icon-btn">♡</button>
+        </div>
+
+        <div className="produit-detail-img">👟</div>
+
+        <div className="produit-detail-body">
+          <h1 className="produit-detail-title">{enchere.titre}</h1>
+          <p className="produit-detail-sub">{enchere.marque} · T.{enchere.taille}</p>
+
+          <div className="enchere-box">
+            <div className="enchere-box-row top">
+              <span className="label">Offre actuelle</span>
+              <span className="val">{meilleureOffre} €</span>
+            </div>
+            <div className="enchere-box-row">
+              <span className="label">Prix de depart</span>
+              <span>{enchere.prix_depart} €</span>
+            </div>
+            <div className="enchere-box-row">
+              <span className="label">Mise min suivante</span>
+              <span>{miseMin} €</span>
+            </div>
+            <p className="enchere-timer">Fin dans : {timer}</p>
+          </div>
+
+          {enchere.statut === 'en_cours' && user && (
+            <form onSubmit={enchérir} className="offre-input-row">
+              <input className="input" type="number" step="1"
+                placeholder={'Votre offre (min. ' + miseMin + ' euros)'}
+                value={montant} onChange={function(e) { setMontant(e.target.value); }}
+                min={miseMin}/>
+              <button className="btn btn-primary" type="submit" disabled={sending}>
+                {sending ? '...' : 'Encherir'}
+              </button>
+            </form>
+          )}
+
+          {!user && (
+            <p style={{textAlign:'center',color:'var(--muted)',fontSize:'13px',margin:'12px 0'}}>
+              <a href="login.html" style={{color:'var(--primary)',fontWeight:600}}>Connectez-vous</a> pour encherir.
+            </p>
+          )}
+
+          {error && <p className="error-msg">{error}</p>}
+          {msg   && <p className="success-msg">{msg}</p>}
+
+          {enchere.offres && enchere.offres.length > 0 && (
+            <div className="offres-list">
+              <p className="offres-list-title">HISTORIQUE DES OFFRES</p>
+              {enchere.offres.map(function(o, i) {
+                return (
+                  <div key={i} className={'offre-row' + (i===0?' top':'')}>
+                    <span>{o.pseudo} {i===0 && '🏆'}</span>
+                    <span className="montant">{o.montant} €</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
